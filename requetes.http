@@ -1,0 +1,387 @@
+###############################################################################
+# Requêtes de l'API livraison
+#
+# Dans VS Code, avec l'extension « REST Client » (humao.rest-client) :
+# cliquez sur « Send Request » au-dessus de chaque requête.
+#
+# Ordre conseillé : 1. Comptes  →  2. Commerces  →  3. Produits
+#                   →  4. Adresses  →  5. Commandes
+#
+# Les jetons sont récupérés automatiquement : lancez d'abord la connexion
+# du compte voulu (section 1), les requêtes suivantes réutilisent son jeton.
+#
+# ⚠ Ne mettez pas de vrais mots de passe ici si le fichier est partagé.
+###############################################################################
+
+@base = http://localhost:3001
+
+# Comptes de test : remplacez par les vôtres
+@telClient = +22370000001
+@telCommerce = +22370000002
+@telLivreur = +22370000003
+@telAdmin = +22370000004
+# Lu dans .env (jamais publié sur GitHub) : MOT_DE_PASSE_TEST=...
+@motDePasse = {{$dotenv MOT_DE_PASSE_TEST}}
+
+# Identifiants utilisés dans les exemples : adaptez-les à votre base
+@commerceId = 1
+@produitId = 1
+@adresseId = 1
+@commandeId = 1
+
+
+###############################################################################
+# 1. COMPTES
+###############################################################################
+
+### Inscription d'un client (tout nouveau compte a le rôle « client »)
+# Pour un compte commerce, livreur ou admin : inscrire, puis dans pgAdmin
+#   UPDATE utilisateur SET role = 'commerce' WHERE telephone = '+22370000002';
+# et se reconnecter (le rôle est enregistré dans le jeton).
+POST {{base}}/auth/inscription
+Content-Type: application/json
+
+{
+  "nom": "Fatoumata",
+  "telephone": "{{telClient}}",
+  "motDePasse": "{{motDePasse}}"
+}
+
+### Connexion client
+# @name client
+POST {{base}}/auth/connexion
+Content-Type: application/json
+
+{
+  "telephone": "{{telClient}}",
+  "motDePasse": "{{motDePasse}}"
+}
+
+### Connexion commerce
+# @name commerce
+POST {{base}}/auth/connexion
+Content-Type: application/json
+
+{
+  "telephone": "{{telCommerce}}",
+  "motDePasse": "{{motDePasse}}"
+}
+
+### Connexion livreur
+# @name livreur
+POST {{base}}/auth/connexion
+Content-Type: application/json
+
+{
+  "telephone": "{{telLivreur}}",
+  "motDePasse": "{{motDePasse}}"
+}
+
+### Connexion admin
+# @name admin
+POST {{base}}/auth/connexion
+Content-Type: application/json
+
+{
+  "telephone": "{{telAdmin}}",
+  "motDePasse": "{{motDePasse}}"
+}
+
+### Mon profil (contenu du jeton : id et rôle)
+GET {{base}}/auth/profil
+Authorization: Bearer {{client.response.body.jeton}}
+
+
+###############################################################################
+# 2. COMMERCES — lecture publique ; écriture : commerce (sa boutique) ou admin
+###############################################################################
+
+### Lister les boutiques (sans connexion)
+GET {{base}}/commerces
+
+### Une boutique
+GET {{base}}/commerces/{{commerceId}}
+
+### Créer sa boutique (le compte commerce en devient propriétaire)
+POST {{base}}/commerces
+Authorization: Bearer {{commerce.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "nom": "Pharmacie Kanté",
+  "categorie": "boutique",
+  "quartier": "ACI 2000"
+}
+
+### Admin : créer une boutique pour un compte commerce (proprietaireId)
+POST {{base}}/commerces
+Authorization: Bearer {{admin.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "nom": "Alimentation Diallo",
+  "categorie": "alimentation",
+  "quartier": "Hamdallaye",
+  "proprietaireId": 1
+}
+
+### Modifier sa boutique
+PATCH {{base}}/commerces/{{commerceId}}
+Authorization: Bearer {{commerce.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "quartier": "Badalabougou"
+}
+
+### Admin : attribuer une boutique existante à un compte commerce
+PATCH {{base}}/commerces/{{commerceId}}
+Authorization: Bearer {{admin.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "proprietaireId": 1
+}
+
+### Supprimer sa boutique
+DELETE {{base}}/commerces/{{commerceId}}
+Authorization: Bearer {{commerce.response.body.jeton}}
+
+
+###############################################################################
+# 3. PRODUITS — lecture publique ; écriture : commerce (sa boutique) ou admin
+###############################################################################
+
+### Produits d'une boutique (sans connexion)
+GET {{base}}/produits/commerce/{{commerceId}}
+
+### Un produit
+GET {{base}}/produits/{{produitId}}
+
+### Ajouter un produit dans sa boutique
+POST {{base}}/produits
+Authorization: Bearer {{commerce.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "nom": "Riz brisé 5 kg",
+  "prix": 4500,
+  "disponible": true,
+  "commerceId": {{commerceId}}
+}
+
+### Modifier un produit de sa boutique
+PATCH {{base}}/produits/{{produitId}}
+Authorization: Bearer {{commerce.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "prix": 4800,
+  "disponible": false
+}
+
+### Supprimer un produit de sa boutique
+DELETE {{base}}/produits/{{produitId}}
+Authorization: Bearer {{commerce.response.body.jeton}}
+
+
+###############################################################################
+# 4. ADRESSES — connexion obligatoire ; chacun ne voit que les siennes
+###############################################################################
+
+### Ajouter une adresse de livraison
+POST {{base}}/adresses
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "quartier": "Badalabougou",
+  "repere": "derrière la mosquée",
+  "latitude": 12.6259,
+  "longitude": -7.9937
+}
+
+### Mes adresses
+GET {{base}}/adresses
+Authorization: Bearer {{client.response.body.jeton}}
+
+### Une de mes adresses
+GET {{base}}/adresses/{{adresseId}}
+Authorization: Bearer {{client.response.body.jeton}}
+
+### Modifier une de mes adresses
+PATCH {{base}}/adresses/{{adresseId}}
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "repere": "à côté de la pharmacie"
+}
+
+### Supprimer une de mes adresses
+DELETE {{base}}/adresses/{{adresseId}}
+Authorization: Bearer {{client.response.body.jeton}}
+
+
+###############################################################################
+# 5. COMMANDES — le parcours d'une livraison, dans l'ordre
+###############################################################################
+
+### ① Client : passer une commande (total calculé par le serveur)
+# paiement : cash, orange_money ou moov_money
+POST {{base}}/commandes
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "commerceId": {{commerceId}},
+  "adresseId": {{adresseId}},
+  "lignes": [
+    { "produitId": 1, "quantite": 2 },
+    { "produitId": 4, "quantite": 1 }
+  ],
+  "paiement": "orange_money"
+}
+
+### Client : mes commandes
+GET {{base}}/commandes
+Authorization: Bearer {{client.response.body.jeton}}
+
+### Client : détail d'une commande (avec ses lignes)
+GET {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{client.response.body.jeton}}
+
+### Client : annuler (seulement tant qu'elle est « en_attente »)
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "statut": "annulee"
+}
+
+### ② Commerce : commandes reçues par mes boutiques
+GET {{base}}/commandes
+Authorization: Bearer {{commerce.response.body.jeton}}
+
+### Commerce : accepter la commande (ou "annulee" pour la refuser)
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{commerce.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "statut": "acceptee"
+}
+
+### ③ Livreur : commandes acceptées que personne n'a encore prises
+GET {{base}}/commandes/disponibles
+Authorization: Bearer {{livreur.response.body.jeton}}
+
+### Livreur : prendre la commande (409 si un autre l'a déjà prise)
+POST {{base}}/commandes/{{commandeId}}/prise-en-charge
+Authorization: Bearer {{livreur.response.body.jeton}}
+
+### Livreur : mes livraisons
+GET {{base}}/commandes
+Authorization: Bearer {{livreur.response.body.jeton}}
+
+### ④ Livreur : départ en livraison
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{livreur.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "statut": "en_livraison"
+}
+
+### ⑤ Livreur : commande livrée
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{livreur.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "statut": "livree"
+}
+
+### Admin : toutes les commandes
+GET {{base}}/commandes
+Authorization: Bearer {{admin.response.body.jeton}}
+
+### Admin : supprimer une commande
+DELETE {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{admin.response.body.jeton}}
+
+
+###############################################################################
+# 6. UTILISATEURS — réservé à l'admin
+# (Le service n'est pas encore branché sur la base : il renvoie des textes.)
+###############################################################################
+
+### Lister les comptes
+GET {{base}}/utilisateurs
+Authorization: Bearer {{admin.response.body.jeton}}
+
+### Un compte
+GET {{base}}/utilisateurs/1
+Authorization: Bearer {{admin.response.body.jeton}}
+
+
+###############################################################################
+# 7. VÉRIFICATIONS DE SÉCURITÉ — chacune doit être REFUSÉE
+###############################################################################
+
+### Sans jeton → 401
+POST {{base}}/produits
+Content-Type: application/json
+
+{
+  "nom": "Pirate",
+  "prix": 1,
+  "disponible": true,
+  "commerceId": {{commerceId}}
+}
+
+### Un client ajoute un produit → 403
+POST {{base}}/produits
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "nom": "Pirate",
+  "prix": 1,
+  "disponible": true,
+  "commerceId": {{commerceId}}
+}
+
+### Un client liste les comptes → 403
+GET {{base}}/utilisateurs
+Authorization: Bearer {{client.response.body.jeton}}
+
+### Un client se livre lui-même → 403
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "statut": "livree"
+}
+
+### Inscription avec un rôle admin → 400 (champ refusé)
+POST {{base}}/auth/inscription
+Content-Type: application/json
+
+{
+  "nom": "Malin",
+  "telephone": "+22370000099",
+  "motDePasse": "{{motDePasse}}",
+  "role": "admin"
+}
+
+### Un client modifie le prix de sa commande → 400 (seul le statut est accepté)
+PATCH {{base}}/commandes/{{commandeId}}
+Authorization: Bearer {{client.response.body.jeton}}
+Content-Type: application/json
+
+{
+  "total": 1
+}
