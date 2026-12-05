@@ -4,18 +4,19 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { SessionService } from './session.service.js';
+import type { UtilisateurConnecte } from './utilisateur-connecte.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly sessionService: SessionService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Récupérer la requête HTTP
     const requete = context
       .switchToHttp()
-      .getRequest<Request & { utilisateur?: unknown }>();
+      .getRequest<Request & { utilisateur?: UtilisateurConnecte }>();
 
     // Lire l'en-tête "Authorization: Bearer <jeton>"
     const [type, jeton] = requete.headers.authorization?.split(' ') ?? [];
@@ -23,14 +24,9 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Jeton manquant');
     }
 
-    try {
-      // Vérifier la signature et la date d'expiration
-      const contenu = await this.jwtService.verifyAsync(jeton);
-      // Noter qui est l'utilisateur, pour que la route puisse le lire
-      requete.utilisateur = contenu;
-    } catch {
-      throw new UnauthorizedException('Jeton invalide ou expiré');
-    }
+    // Vérifier le jeton, puis relire le compte en base (rôle à jour).
+    // Noter qui est l'utilisateur, pour que la route puisse le lire.
+    requete.utilisateur = await this.sessionService.verifier(jeton);
     return true; // on laisse passer
   }
 }

@@ -1,5 +1,4 @@
 import { HttpException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
   MessageBody,
@@ -11,6 +10,7 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import type { Namespace, Socket } from 'socket.io';
+import { SessionService } from '../auth/session.service.js';
 import type { UtilisateurConnecte } from '../auth/utilisateur-connecte.js';
 import { CommandesService } from '../commandes/commandes.service.js';
 import { ORIGINES_AUTORISEES } from '../origines.js';
@@ -40,7 +40,7 @@ export class SuiviGateway implements OnGatewayConnection {
   private readonly dernieres = new Map<number, PositionDiffusee>();
 
   constructor(
-    private readonly jwtService: JwtService,
+    private readonly sessionService: SessionService,
     private readonly commandesService: CommandesService,
   ) {}
 
@@ -48,7 +48,8 @@ export class SuiviGateway implements OnGatewayConnection {
     try {
       const jeton = (socket.handshake.auth as { jeton?: unknown }).jeton;
       if (typeof jeton !== 'string') throw new Error();
-      socket.data.utilisateur = await this.jwtService.verifyAsync<UtilisateurConnecte>(jeton);
+      // Rôle relu en base, comme pour les routes HTTP
+      socket.data.utilisateur = await this.sessionService.verifier(jeton);
     } catch {
       socket.emit('erreur', { message: 'Jeton manquant, invalide ou expiré' });
       socket.disconnect(true);

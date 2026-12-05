@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { JwtService } from '@nestjs/jwt';
+import { SessionService } from '../auth/session.service.js';
 import { CommandesController } from './commandes.controller.js';
 import { CommandesService } from './commandes.service.js';
 
@@ -11,7 +11,7 @@ describe('CommandesController', () => {
       controllers: [CommandesController],
       providers: [
         { provide: CommandesService, useValue: {} },
-        { provide: JwtService, useValue: {} },
+        { provide: SessionService, useValue: {} },
       ],
     }).compile();
 

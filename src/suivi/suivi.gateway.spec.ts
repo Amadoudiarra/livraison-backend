@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { Socket } from 'socket.io';
+import { SessionService } from '../auth/session.service.js';
 import { CommandesService } from '../commandes/commandes.service.js';
 import { Role } from '../utilisateurs/entities/utilisateur.entity.js';
 import { SuiviGateway } from './suivi.gateway.js';
@@ -22,7 +22,7 @@ describe('SuiviGateway : positions du livreur', () => {
     const module = await Test.createTestingModule({
       providers: [
         SuiviGateway,
-        { provide: JwtService, useValue: {} },
+        { provide: SessionService, useValue: {} },
         { provide: CommandesService, useValue: commandes },
       ],
     }).compile();

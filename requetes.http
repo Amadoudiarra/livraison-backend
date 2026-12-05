@@ -37,7 +37,7 @@
 ### Inscription d'un client (tout nouveau compte a le rôle « client »)
 # Pour un compte commerce, livreur ou admin : inscrire, puis dans pgAdmin
 #   UPDATE utilisateur SET role = 'commerce' WHERE telephone = '+22370000002';
-# et se reconnecter (le rôle est enregistré dans le jeton).
+# Le nouveau rôle s'applique tout de suite, sans se reconnecter.
 POST {{base}}/auth/inscription
 Content-Type: application/json
 
